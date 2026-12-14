@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Découpe linéaire</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-48.png" type="image/png" sizes="48x48">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="description" content="Outil d’optimisation de découpe linéaire : répartit les longueurs à débiter dans des barres de longueur fixe en minimisant les chutes.">
+<meta name="theme-color" content="#1f4a7d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Découpe">
+<meta name="format-detection" content="telephone=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#eef1f3;--card:#fff;--ink:#1a2329;--mute:#5b6a74;--line:#d5dce1;--steel:#2f5d7c;--steel2:#5b8aa8;--warn:#c4540a;--ok:#1d7a4d;--hatch:#e7b84a;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11171b;--card:#1a2228;--ink:#e6ecef;--mute:#91a2ad;--line:#2d3a43;--steel:#6fa3c4;--steel2:#42708d;--warn:#f08a4b;--ok:#52c08a;--hatch:#b98d22;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#11171b;--card:#1a2228;--ink:#e6ecef;--mute:#91a2ad;--line:#2d3a43;--steel:#6fa3c4;--steel2:#42708d;--warn:#f08a4b;--ok:#52c08a;--hatch:#b98d22;color-scheme:dark}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:26px;font-weight:600;margin:0 0 4px;letter-spacing:-.01em}
+.sub{color:var(--mute);margin:0 0 24px;max-width:62ch}
+.grid{display:grid;grid-template-columns:minmax(280px,360px) 1fr;gap:20px;align-items:start}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+h2{font-size:16px;font-weight:600;margin:0 0 14px}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+input{font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%;min-width:0}
+input:focus-visible,button:focus-visible{outline:2px solid var(--steel);outline-offset:1px}
+.params{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px}
+table{border-collapse:collapse;width:100%}
+th{font-weight:500;font-size:13px;color:var(--mute);text-align:left;padding:0 6px 6px 0}
+td{padding:0 6px 6px 0}
+td.x{width:36px;padding-right:0}
+.icon{border:0;background:none;color:var(--mute);cursor:pointer;font-size:18px;line-height:1;padding:6px;border-radius:6px}
+.icon:hover{color:var(--warn)}
+.btn{font:inherit;font-weight:500;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--ink);padding:8px 14px;cursor:pointer}
+.btn.main{background:var(--steel);border-color:var(--steel);color:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn.main{color:#0c1418}}
+:root[data-theme="dark"] .btn.main{color:#0c1418}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.tot{display:flex;justify-content:space-between;gap:12px;margin-top:10px;color:var(--mute);font-size:13px;flex-wrap:wrap}
+.tot b{color:var(--ink);font-weight:600}
+.status{font-weight:600;margin:0 0 12px}
+.status.ok{color:var(--ok)}.status.err{color:var(--warn)}
+.stats{display:flex;gap:28px;flex-wrap:wrap;margin-bottom:18px}
+.stats div{font-size:13px;color:var(--mute)}
+.stats b{display:block;font-size:24px;font-weight:600;color:var(--ink);line-height:1.2}
+.ask{border:1px solid var(--warn);border-radius:8px;padding:12px;margin-bottom:14px}
+.bar{margin-bottom:16px}
+.bhead{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--mute);margin-bottom:4px;flex-wrap:wrap}
+.bhead b{color:var(--ink);font-weight:600}
+.track{display:flex;height:34px;border:1px solid var(--steel);border-radius:4px;overflow:hidden;background:var(--card)}
+.seg{display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff;overflow:hidden;white-space:nowrap;border-right:1px solid var(--card)}
+.seg:nth-child(odd){background:var(--steel)}.seg:nth-child(even){background:var(--steel2)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .seg{color:#0c1418}}
+:root[data-theme="dark"] .seg{color:#0c1418}
+.chute{flex:1;background:repeating-linear-gradient(135deg,var(--hatch) 0 4px,transparent 4px 9px);min-width:0}
+.meta{font-size:12px;color:var(--mute);margin-top:3px}
+.empty{color:var(--mute);margin:0}
+@media print{body{background:#fff;color:#000}.card{border:0;padding:0}.left,.row,.icon{display:none}.grid{display:block}}
+:root{--navy:#1f4a7d;--head:#1f4a7d;--blue:#4a7fbd;--tint:#dde6f0;--res:#e5e5e5;--cream:#fff3c4;--creamink:#6b4a00;--bg:#fff;--card:#fff;--line:#4a7fbd;--steel:#1f4a7d;--steel2:#4a7fbd;--hatch:#eba800;--ink:#16202b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--head:#8db8e8;--tint:#243a52;--res:#232e39;--cream:#3a3014;--creamink:#f2c85a;--bg:#0f151b;--card:#151d25;--line:#3d6a9c;--steel:#2f6aa8;--ink:#e6ecef;--hatch:#b98d22}:root:not([data-theme="light"]) .btn.main,:root:not([data-theme="light"]) .seg{color:#fff}}
+:root[data-theme="dark"]{--head:#8db8e8;--tint:#243a52;--res:#232e39;--cream:#3a3014;--creamink:#f2c85a;--bg:#0f151b;--card:#151d25;--line:#3d6a9c;--steel:#2f6aa8;--ink:#e6ecef;--hatch:#b98d22}:root[data-theme="dark"] .btn.main,:root[data-theme="dark"] .seg{color:#fff}
+body{font-family:"Jost",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:16px}
+main{padding-top:16px}
+.banner{background:var(--navy);color:#fff;font-size:22px;font-weight:600;margin:0 0 14px;padding:16px 20px;border-radius:8px}
+.sub{margin-bottom:20px}
+.card{border:1px solid var(--blue);border-radius:12px;padding:20px}
+.ch{display:flex;gap:12px;align-items:center;margin-bottom:18px}
+.ch h2{margin:0;font-size:20px;font-weight:600;color:var(--head)}
+.ch small{display:block;color:var(--mute);font-size:14px}
+.ic{width:40px;height:40px;border-radius:8px;background:var(--tint);display:grid;place-items:center;color:var(--head);flex:none}
+.params{gap:10px}
+.f{border:1px solid var(--blue);border-radius:8px;overflow:hidden}
+.f label{background:var(--blue);color:#fff;font-size:12px;font-weight:600;padding:3px 10px;margin:0}
+.iv{display:flex;align-items:baseline;gap:6px;padding:6px 10px}
+.iv input{border:0;padding:0;font-size:19px;font-weight:500}
+.iv span{color:var(--mute);font-size:13px}
+th{color:var(--head);font-weight:600}
+td input{border-color:var(--blue);border-radius:8px}
+.btn{border-color:var(--blue);color:var(--head);border-radius:8px;font-weight:600}
+.btn.main{background:var(--navy);border-color:var(--navy);color:#fff}
+.stats{background:var(--res);border-radius:10px;padding:14px 18px;gap:32px}
+.stats b{font-size:34px;color:var(--head);font-weight:600}
+.status{background:var(--cream);color:var(--creamink);border-radius:10px;padding:12px 16px;font-weight:500}
+.status.ok,.status.err{color:var(--creamink)}
+.status.err{border-left:4px solid var(--warn)}
+.track{border-color:var(--blue);border-radius:6px}
+.bhead b{color:var(--head)}
+:root,:root:not([data-theme="light"]),:root[data-theme="dark"]{--bg:#fff;--card:#fff;--ink:#16202b;--mute:#5b6a74;--head:#1f4a7d;--tint:#dde6f0;--res:#e5e5e5;--cream:#fff3c4;--creamink:#6b4a00;--line:#4a7fbd;--steel:#1f4a7d;--hatch:#eba800;--warn:#c4540a;--ok:#1d7a4d;color-scheme:light}
+html,body{background:#fff}
+.banner{display:flex;align-items:center;gap:14px}
+.banner svg{flex:none}
+
+/* ===== Confort tactile : téléphone et tablette ===== */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{-webkit-tap-highlight-color:transparent;overflow-x:hidden}
+button,input,.btn{touch-action:manipulation}
+main{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+input[type=number]{-moz-appearance:textfield;appearance:textfield;font-size:16px;min-height:44px}
+input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.iv input{min-height:36px;font-size:19px}
+.btn{min-height:44px;padding:10px 18px}
+.icon{min-width:44px;min-height:44px;font-size:24px}
+td.x{width:48px}
+.row .btn{flex:0 0 auto}
+.card{min-width:0}
+.track{height:40px}
+.seg{min-width:0;padding:0 1px}
+@media(max-width:820px){
+  main{padding-top:10px;padding-bottom:calc(32px + env(safe-area-inset-bottom,0px))}
+  .banner{font-size:19px;padding:12px 14px;gap:10px}
+  .banner svg{width:36px;height:36px}
+  .card{padding:14px}
+  .stats{gap:18px;padding:12px 14px}
+  .stats b{font-size:28px}
+  .row .btn.main{flex:1 1 auto}
+  #out{scroll-margin-top:12px}
+}
+@media(max-width:380px){
+  .params{grid-template-columns:1fr}
+  .seg{font-size:10px}
+}
+@media(min-width:821px) and (max-width:1100px){
+  .grid{grid-template-columns:minmax(300px,340px) 1fr;gap:14px}
+}
+</style>
+</head>
+<body>
+<main>
+<h1 class="banner"><svg width="44" height="44" viewBox="70 80 140 140" aria-hidden="true"><rect x="70" y="80" width="140" height="140" rx="28" fill="#fff"/><rect x="90" y="114" width="54" height="18" rx="3" fill="#1f4a7d"/><rect x="148" y="114" width="30" height="18" rx="3" fill="#4a7fbd"/><rect x="182" y="114" width="8" height="18" rx="3" fill="#eba800"/><rect x="90" y="138" width="36" height="18" rx="3" fill="#1f4a7d"/><rect x="130" y="138" width="28" height="18" rx="3" fill="#4a7fbd"/><rect x="162" y="138" width="20" height="18" rx="3" fill="#1f4a7d"/><rect x="186" y="138" width="4" height="18" rx="2" fill="#eba800"/><rect x="90" y="162" width="70" height="18" rx="3" fill="#1f4a7d"/><rect x="164" y="162" width="22" height="18" rx="3" fill="#4a7fbd"/><rect x="188" y="162" width="2" height="18" rx="1" fill="#eba800"/></svg><span>Découpe linéaire</span></h1>
+<p class="sub">Saisissez les longueurs à débiter : l’appli les répartit dans des barres de longueur fixe en minimisant la chute de chaque barre.</p>
+<div class="grid">
+ <section class="card left" aria-label="Demande">
+  <div class="ch"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="2" y="8" width="20" height="8" rx="1.5"/><path d="M7 8v3M12 8v4M17 8v3"/></svg></span><div><h2>Demande</h2><small>Longueurs et quantités à débiter</small></div></div>
+  <div class="params">
+   <div class="f"><label for="L">Longueur d’une barre</label><div class="iv"><input id="L" type="number" inputmode="numeric" min="1" value="6000"><span>mm</span></div></div>
+   <div class="f"><label for="C">Chute acceptable</label><div class="iv"><input id="C" type="number" inputmode="numeric" min="0" value="0"><span>mm</span></div></div>
+  </div>
+  <table><thead><tr><th>Longueur (mm)</th><th>Quantité</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+  <div class="row"><button class="btn" id="add" type="button">Ajouter une ligne</button></div>
+  <div class="tot"><span><b id="n">0</b> longueurs (maxi 99)</span><span>Longueur totale : <b id="sum">0</b> mm</span></div>
+  <div class="row"><button class="btn main" id="go" type="button">Calculer</button><button class="btn" id="clr" type="button">Effacer</button></div>
+ </section>
+ <section class="card" aria-label="Résultat" aria-live="polite">
+  <div class="ch"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h12M3 18h16"/></svg></span><div><h2>Résultat</h2><small>Découpes proposées, barre par barre</small></div></div>
+  <div id="out"><p class="empty">Renseignez la demande puis lancez le calcul.</p></div>
+ </section>
+</div>
+</main>
+<script>
+(function(){
+var MAXP=99, KEY="decoupe-lineaire-v1";
+var $=function(i){return document.getElementById(i)};
+var rowsEl=$("rows"), out=$("out"), gen=null;
+
+function addRow(l,q){
+  var tr=document.createElement("tr");
+  tr.innerHTML='<td><input type="number" inputmode="numeric" min="1" aria-label="Longueur"></td><td><input type="number" inputmode="numeric" min="1" placeholder="1" aria-label="Quantité"></td><td class="x"><button class="icon" type="button" aria-label="Supprimer la ligne">×</button></td>';
+  var ins=tr.querySelectorAll("input");
+  if(l)ins[0].value=l; if(q)ins[1].value=q;
+  ins.forEach(function(e){e.addEventListener("input",totals)});
+  ins[0].setAttribute("enterkeyhint","next");ins[1].setAttribute("enterkeyhint","done");
+  ins[0].addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();ins[1].focus();}});
+  ins[1].addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();var nx=tr.nextElementSibling;if(!nx){addRow();nx=rowsEl.lastChild;}nx.querySelector("input").focus();}});
+  tr.querySelector("button").onclick=function(){tr.remove();totals();};
+  rowsEl.appendChild(tr);
+}
+function readRows(){
+  var r=[];
+  rowsEl.querySelectorAll("tr").forEach(function(tr){
+    var i=tr.querySelectorAll("input"), l=Math.round(+i[0].value), q=Math.round(+i[1].value);
+    if(l>0){ if(!(q>=1))q=1; r.push([l,q]); }   // quantité vide = 1, comme dans le classeur
+  });
+  return r;
+}
+function totals(){
+  var r=readRows(), n=0, s=0;
+  r.forEach(function(x){n+=x[1];s+=x[0]*x[1]});
+  $("n").textContent=n; $("sum").textContent=s.toLocaleString("fr-FR");
+  save();
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({L:$("L").value,C:$("C").value,r:readRows()}))}catch(e){}}
+function load(){
+  try{var d=JSON.parse(localStorage.getItem(KEY)||"null");
+    if(d){$("L").value=d.L;$("C").value=d.C;(d.r||[]).forEach(function(x){addRow(x[0],x[1])});}
+  }catch(e){}
+  while(rowsEl.children.length<6)addRow();
+}
+
+/* Port fidèle de la macro VBA « Découpe » : parcours d’arborescence, B[2..LigneFin] = morceaux triés décroissant */
+function* decoupe(pieces,L,C,out){
+  var B=[0,0].concat(pieces), LD=2, LigneFin=pieces.length+1;
+  var TSol=[],TN=[],TT=[],aux1=0,aux2=0,aux3=LigneFin*LigneFin;
+  var Ligne,Morceau,Dernier,TOTAL,Ancienne,Noeud,CHUTE=0,Indic=0,NoeudSol=0,st="NIV2";
+  function report(nf){
+    var cum=0,p=[],k;
+    for(k=1;k<=nf;k++){var v=B[TSol[k]];p.push(v);cum+=v;}
+    out.bars.push({p:p,used:cum,waste:L-cum,bar:L,ex:aux1,imp:aux2>1?aux2-1:0});
+    out.total+=aux1;aux1=0;aux2=0;
+    for(k=nf;k>=1;k--){B.splice(TSol[k],1);LigneFin--;}
+  }
+  while(true){switch(st){
+  case "NIV2":
+    if(LigneFin<LD)return;
+    TSol[1]=2;aux1++;
+    if(LigneFin===LD){report(1);return;}
+    Morceau=B[2];Dernier=B[LigneFin];
+    if(Morceau+Dernier>L){report(1);break;}
+    Ligne=LD;TOTAL=Morceau;Ancienne=L+1;Noeud=1;TN[1]=Ligne;TT[1]=TOTAL;st="NIV22";break;
+  case "NIV22":
+    if(Ligne>=LigneFin){st="NIV225";break;}
+    aux1++;Ligne++;Morceau=B[Ligne];CHUTE=L-TOTAL-Morceau;
+    if(CHUTE<0)break;
+    Noeud++;TN[Noeud]=Ligne;TOTAL+=Morceau;TT[Noeud]=TOTAL;
+    if(CHUTE>=Dernier)break;
+    st="NIV225";break;
+  case "NIV225":
+    if(aux1>aux3){                       // limiteur de bouclage (MsgBox d’origine)
+      var ok=yield aux1;
+      if(!ok){out.total+=aux1;out.status="Travail interrompu";return;}
+      aux3*=2;
+    }
+    aux1=aux1-Noeud+1;
+    if(CHUTE<0){CHUTE=L-TT[Noeud];Indic=1;}
+    if(CHUTE<Ancienne){TSol=TN.slice(0,Noeud+1);NoeudSol=Noeud;aux2++;Ancienne=CHUTE;}
+    if(CHUTE<=C){report(NoeudSol);st="NIV2";break;}
+    if(Ligne<LigneFin-1&&Morceau>Dernier){Indic=0;st="NIV22";break;}
+    if(Indic===1){Noeud++;Indic=0;}
+    TN[Noeud]=LigneFin;st="NIV23";break;
+  case "NIV23":
+    if(Noeud<=2){st="NIV25";break;}
+    var nm1=TN[Noeud-1];Ligne=TN[Noeud];
+    if(Ligne-nm1===1){Noeud--;break;}
+    Morceau=B[nm1];
+    if(Morceau===B[Ligne-1]){Noeud--;break;}
+    Noeud-=2;Ligne=nm1;
+    while(B[Ligne+1]===Morceau)Ligne++;
+    aux1+=Noeud;TOTAL=TT[Noeud];st="NIV22";break;
+  case "NIV25":
+    report(NoeudSol);st="NIV2";break;
+  }}
+}
+
+function toOut(){if(window.matchMedia("(max-width:820px)").matches){setTimeout(function(){out.scrollIntoView({behavior:"smooth",block:"start"})},50);}}
+function fail(msg){toOut();out.innerHTML='<p class="status err">Optimisation non faite</p><p>'+msg+'</p>';}
+function start(){
+  var L=Math.round(+$("L").value), C=Math.round(+$("C").value)||0, r=readRows(), pieces=[];
+  if(!(L>0))return fail("La longueur d’une barre doit être supérieure à 0.");
+  if(!r.length)return fail("Saisissez au moins une longueur.");
+  r.forEach(function(x){for(var k=0;k<x[1];k++)pieces.push(x[0]);});
+  if(pieces.length>MAXP)return fail("Limite dépassée : "+pieces.length+" longueurs saisies, 99 au maximum.");
+  pieces.sort(function(a,b){return b-a});
+  if(pieces[0]>L)return fail("Une longueur ("+pieces[0]+" mm) dépasse celle d’une barre ("+L+" mm).");
+  if(C>L/2)return fail("La chute acceptable ne peut pas dépasser la moitié de la longueur d’une barre.");
+  if(C>pieces[pieces.length-1])return fail("La chute acceptable ne peut pas dépasser la plus petite longueur demandée ("+pieces[pieces.length-1]+" mm).");
+  var o={bars:[],total:0,status:"Travail terminé",n:pieces.length};
+  gen=decoupe(pieces,L,C,o);
+  step(gen.next(),o);
+}
+function step(res,o){
+  if(res.done){gen=null;render(o);return;}
+  toOut();
+  out.innerHTML='<div class="ask"><p style="margin:0 0 10px"><b>Il y a déjà '+res.value+' solutions testées.</b> Voulez-vous continuer ?</p><button class="btn main" id="yes" type="button">Continuer</button> <button class="btn" id="no" type="button">Interrompre</button></div>';
+  $("yes").onclick=function(){step(gen.next(true),o)};
+  $("no").onclick=function(){step(gen.next(false),o)};
+}
+function render(o){
+  var h='<p class="status '+(o.status==="Travail terminé"?"ok":"err")+'">'+o.status+'</p>';
+  h+='<div class="stats"><div><b>'+o.n+'</b>longueurs</div><div><b>'+o.bars.length+'</b>barre'+(o.bars.length>1?"s":"")+'</div><div><b>'+o.total.toLocaleString("fr-FR")+'</b>solutions étudiées</div></div>';
+  o.bars.forEach(function(b,i){
+    h+='<div class="bar"><div class="bhead"><span><b>Barre '+(i+1)+'</b> · '+b.bar+' mm</span><span>Utilisé <b>'+b.used+'</b> mm · Chute <b>'+b.waste+'</b> mm</span></div><div class="track" role="img" aria-label="Barre '+(i+1)+' : '+b.p.join(", ")+' mm, chute '+b.waste+' mm">';
+    b.p.forEach(function(v){h+='<div class="seg" style="width:'+(v/b.bar*100)+'%">'+v+'</div>';});
+    h+='<div class="chute"></div></div><div class="meta">Découpes : '+b.p.join(" + ")+' · '+b.ex+' solutions étudiées'+(b.imp?', '+b.imp+' améliorées':'')+'</div></div>';
+  });
+  out.innerHTML=h;toOut();
+}
+$("add").onclick=function(){addRow();rowsEl.lastChild.querySelector("input").focus();};
+$("go").onclick=start;
+$("clr").onclick=function(){rowsEl.innerHTML="";for(var i=0;i<6;i++)addRow();totals();out.innerHTML='<p class="empty">Renseignez la demande puis lancez le calcul.</p>';};
+$("L").addEventListener("input",save);$("C").addEventListener("input",save);
+load();totals();
+})();
+</script>
+<script>
+if("serviceWorker" in navigator && /^https?:$/.test(location.protocol)){
+  window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});});
+}
+</script>
+</body>
+</html>
